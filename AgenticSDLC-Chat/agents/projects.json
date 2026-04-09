@@ -1,0 +1,14 @@
+{
+  "projects": [
+    {
+      "name": "SDLC-Agentic-Workflow",
+      "github_owner": "BukkaSanjay-Stackular",
+      "github_repo": "SDLC-Agentic-Workflow",
+      "azure_org": "VedPawar0302",
+      "azure_project": "SDLC-Agentic-Workflow-V2",
+      "docker_namespace": "sanjaystackular",
+      "description": "Main SDLC agentic workflow project"
+    }
+  ],
+  "active_project": "SDLC-Agentic-Workflow"
+}

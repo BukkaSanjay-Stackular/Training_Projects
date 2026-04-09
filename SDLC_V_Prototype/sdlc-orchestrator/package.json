@@ -1,0 +1,19 @@
+{
+  "name": "sdlc-orchestrator",
+  "private": true,
+  "workspaces": [
+    "apps/*"
+  ],
+  "scripts": {
+    "dev": "concurrently \"npm run dev:api\" \"npm run dev:ui\"",
+    "dev:api": "cd apps/orchestrator && npm run dev",
+    "dev:ui": "cd apps/dashboard && npm run dev",
+    "install:playwright": "npx playwright install chromium",
+    "build": "npm run build --workspaces",
+    "setup": "npm install && npm run install:playwright && copy .env.example .env"
+  },
+  "devDependencies": {
+    "concurrently": "^8.0.0",
+    "@playwright/test": "^1.44.0"
+  }
+}

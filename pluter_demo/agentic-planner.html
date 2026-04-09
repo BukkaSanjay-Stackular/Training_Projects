@@ -1,0 +1,185 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <title>🍕 Smart Meal Planner</title>
+  <style>
+    body { font-family: sans-serif; max-width: 900px; margin: 40px auto; }
+    textarea, input, button { width: 100%; margin: 8px 0; padding: 12px; box-sizing: border-box; }
+    button { background: #28a745; color: white; border: none; cursor: pointer; font-size: 16px; }
+    button:hover { background: #218838; }
+    button:disabled { background: #ccc; cursor: not-allowed; }
+    pre { background: #f8f9fa; padding: 16px; border-radius: 8px; white-space: pre-wrap; }
+    .meal { background: #fff3cd; padding: 12px; margin: 10px 0; border-radius: 8px; }
+    #debug { color: orange; font-size: 14px; }
+  </style>
+</head>
+<body>
+  <h1>🍕 Smart Meal Planner Agent</h1>
+
+  <button id="signin">🔐 Sign in</button>
+  <button id="signout">🚪 Sign out</button>
+  <p id="status">Loading Puter.js...</p>
+  <p id="debug"></p>
+
+  <h3>Your Preferences</h3>
+  <input id="prefs" value="Vegetarian, quick Indian meals, 4 people" />
+  <button id="plan" disabled>1. Plan Meals</button>
+
+  <h3>Weekly Plan</h3>
+  <div id="plan-out"></div>
+
+  <h3>🛒 Shopping List</h3>
+  <button id="shop" disabled>2. Make Shopping List</button>
+  <pre id="shop-out"></pre>
+  <button id="save-shop" disabled>💾 Save List</button>
+  <button id="load-shop">📂 Load List</button>
+
+  <script src="https://js.puter.com/v2/"></script>
+  <script>
+    const statusEl  = document.getElementById('status');
+    const debugEl   = document.getElementById('debug');
+    const prefsEl   = document.getElementById('prefs');
+    const planBtn   = document.getElementById('plan');
+    const shopBtn   = document.getElementById('shop');
+    const saveBtn   = document.getElementById('save-shop');
+    const planOut   = document.getElementById('plan-out');
+    const shopOut   = document.getElementById('shop-out');
+
+    let puterReady = false;
+    let currentPlan = [];
+
+    // ── Helper: extract text from puter.ai.chat() response ──────────────────
+    function extractText(result) {
+      // Plain string
+      if (typeof result === 'string') return result;
+      // { message: { content: "string" } }
+      if (typeof result?.message?.content === 'string') return result.message.content;
+      // { message: { content: [ { text: '...' } ] } }
+      if (Array.isArray(result?.message?.content)) {
+        return result.message.content.map(b => b.text ?? '').join('');
+      }
+      // { text: '...' }
+      if (typeof result?.text === 'string') return result.text;
+      // { content: '...' }
+      if (typeof result?.content === 'string') return result.content;
+      // last resort
+      return JSON.stringify(result);
+    }
+
+    // ── Puter readiness check ────────────────────────────────────────────────
+    function enableButtons() {
+      planBtn.disabled = false;
+      shopBtn.disabled = false;
+      saveBtn.disabled = false;
+    }
+
+    function updateStatus() {
+      if (!puterReady) return;
+      if (puter.auth.isSignedIn()) {
+        statusEl.textContent = '✅ Signed in & Ready';
+        enableButtons();
+      } else {
+        statusEl.textContent = '❌ Sign in first';
+      }
+    }
+
+    const checkPuter = () => {
+      if (window.puter && puter.ai && puter.auth) {
+        puterReady = true;
+        statusEl.textContent = '✅ Puter.js ready!';
+        debugEl.textContent  = '';
+        updateStatus();          // check sign-in state immediately
+      } else {
+        setTimeout(checkPuter, 500);
+      }
+    };
+
+    // ── Auth buttons ─────────────────────────────────────────────────────────
+    document.getElementById('signin').onclick = async () => {
+      if (!puterReady) { debugEl.textContent = 'Wait for Puter.js to load...'; return; }
+      try {
+        await puter.auth.signIn();
+        updateStatus();
+      } catch(e) {
+        debugEl.textContent = 'Sign in error: ' + e.message;
+      }
+    };
+
+    document.getElementById('signout').onclick = () => {
+      puter.auth.signOut();
+      updateStatus();
+    };
+
+    // ── Agent 1: Meal Planner ─────────────────────────────────────────────────
+    planBtn.onclick = async () => {
+      planBtn.disabled = true;
+      debugEl.textContent = 'Planning meals…';
+      try {
+        const prompt = `Create a 5-day vegetarian meal plan for: ${prefsEl.value}
+Format EXACTLY like this:
+Mon: Breakfast-Poha, Lunch-Paneer Curry, Dinner-Dal Rice
+Tue: Breakfast-Upma, Lunch-Veg Biryani, Dinner-Roti Sabzi`;
+
+        const result = await puter.ai.chat(prompt);
+
+        // Extract text from response object
+        const text = extractText(result);
+
+        currentPlan = text.split('\n').filter(l => l.includes(':'));
+        planOut.innerHTML = currentPlan.map(day => `<div class="meal">${day}</div>`).join('');
+        debugEl.textContent = `✅ Planned ${currentPlan.length} days!`;
+      } catch(e) {
+        debugEl.textContent = 'Error: ' + (e.message || JSON.stringify(e));
+      }
+      planBtn.disabled = false;
+    };
+
+    // ── Agent 2: Shopping List ────────────────────────────────────────────────
+    shopBtn.onclick = async () => {
+      if (currentPlan.length === 0) { debugEl.textContent = 'Plan meals first!'; return; }
+      shopBtn.disabled = true;
+      debugEl.textContent = 'Making shopping list…';
+      try {
+        const prompt = `Shopping list for 4 people from these meals:
+${currentPlan.join('\n')}
+Group by: VEGGIES, DAIRY, GRAINS, SPICES, PROTEIN`;
+
+        const result = await puter.ai.chat(prompt);
+
+        // Extract text from response object
+        shopOut.textContent = extractText(result);
+        debugEl.textContent = '✅ Shopping list ready!';
+      } catch(e) {
+        debugEl.textContent = 'Error: ' + (e.message || JSON.stringify(e));
+      }
+      shopBtn.disabled = false;
+    };
+
+    // ── Cloud save / load ─────────────────────────────────────────────────────
+    saveBtn.onclick = async () => {
+      const content = shopOut.textContent;
+      if (!content) return;
+      try {
+        await puter.fs.write('meal-shopping-list.txt', content);
+        debugEl.textContent = '💾 Saved to cloud!';
+      } catch(e) {
+        debugEl.textContent = 'Save error: ' + e.message;
+      }
+    };
+
+    document.getElementById('load-shop').onclick = async () => {
+      try {
+        const blob = await puter.fs.read('meal-shopping-list.txt');
+        shopOut.textContent = await blob.text();
+        debugEl.textContent = '📂 Loaded from cloud!';
+      } catch(e) {
+        debugEl.textContent = 'No saved list yet.';
+      }
+    };
+
+    // ── Boot ──────────────────────────────────────────────────────────────────
+    checkPuter();
+  </script>
+</body>
+</html>
